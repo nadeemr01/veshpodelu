@@ -205,9 +205,12 @@ function draw(){
  if(location.protocol!=='about:')history.replaceState(null,'','#'+s.id);
  dispatchEvent(new Event('slide'));
 }
-function go(i,full){if(i<0||i>=SLIDES.length)return;cur=i;step=full?maxStep(i):0;draw()}
-function next(){if(step<maxStep(cur)){step++;return draw()}let i=cur+1;while(i<SLIDES.length&&!live(i))i++;go(i)}
-function prev(){if(step>0){step--;return draw()}let i=cur-1;while(i>=0&&!live(i))i--;go(i,true)}
+// На слайде всё появляется само; одно нажатие = следующий слайд. Исключение: слайд с примерами, там нажатие меняет вещь.
+let auto,item=0;const T=VERDICT.things.map(x=>x[0]),isDemo=()=>SLIDES[cur].id==='demo';
+function play(){clearTimeout(auto);if(step<maxStep(cur))auto=setTimeout(()=>{step++;draw();play()},step?900:450)}
+function go(i,full){if(i<0||i>=SLIDES.length)return;clearTimeout(auto);cur=i;step=full?maxStep(i):0;draw();if(isDemo()&&!Q.has('still')){item=full?T.length-1:0;pick(T[item])}if(!full)play()}
+function next(){if(isDemo()&&item<T.length-1)return pick(T[++item]);let i=cur+1;while(i<SLIDES.length&&!live(i))i++;go(i)}
+function prev(){if(isDemo()&&item>0)return pick(T[--item]);let i=cur-1;while(i>=0&&!live(i))i--;go(i,true)}
 window.deck={go,draw,next,prev,maxStep,get cur(){return cur},get R(){return R},K};
 function fit(){const k=Math.min(view.clientWidth/1280,view.clientHeight/720);st.style.transform=`scale(${k}) translate(-50%,-50%)`}
 const ro=new ResizeObserver(fit);ro.observe(view);fit();
@@ -225,7 +228,7 @@ let tx=0;view.addEventListener('touchstart',e=>tx=e.touches[0].clientX,{passive:
 let mt;view.addEventListener('mousemove',()=>{view.classList.add('move');view.classList.remove('idle');clearTimeout(mt);mt=setTimeout(()=>{view.classList.remove('move');view.classList.add('idle')},2200)});
 // демо
 const W={y:'Примут',n:'Не примут',q:'Уточните'};
-function pick(t){$$('.pick button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+function pick(t){item=T.indexOf(t);$$('.pick button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
  $('.spot').innerHTML=`<img src="${ART[t]}" alt="" width="250" height="250">`;
  $('.spot').animate?.([{transform:'scale(.5) rotate(-18deg)',opacity:0},{transform:'none',opacity:1}],{duration:420,easing:'cubic-bezier(.3,1.6,.5,1)'});
  $$('.org').forEach((o,i)=>{o.classList.add('pop');setTimeout(()=>{const v=VERDICT.map[t][i];o.className='org '+v;$('span',o).textContent=W[v]},document.body.classList.contains('still')?0:90*i+80)})}
@@ -234,7 +237,7 @@ $$('.pick button').forEach(b=>b.onclick=()=>pick(b.dataset.t));
 const cells=$('.cells');for(let p=5;p>0;p--)for(let m=1;m<6;m++){const d=document.createElement('div'),b=p*m;d.className=b>14?'hi':b>7?'md':'lo';RISKS.forEach((r,i)=>{if(r[1]===p&&r[2]===m){const x=document.createElement('button');x.textContent=i+1;x.setAttribute('aria-label',r[0]);x.onclick=()=>risk(i);d.append(x)}});cells.append(d)}
 function risk(i){const r=RISKS[i],b=r[1]*r[2];$$('.cells button').forEach(x=>x.classList.toggle('on',+x.textContent===i+1));$('.rd').innerHTML=`<h3>${i+1}. ${r[0]}</h3><small>${r[1]} × ${r[2]} = ${b} баллов</small><p>${r[3]}</p>`}
 if(Q.has('still'))document.body.classList.add('still');
-pick(Q.get('pick')||'holes');risk(0);
+pick(Q.get('pick')||'shirt');risk(0);
 const h=SLIDES.findIndex(s=>s.id===location.hash.slice(1));go(h<0?0:h,Q.has('still')||Q.has('review'));
 addEventListener('hashchange',()=>{const i=SLIDES.findIndex(s=>s.id===location.hash.slice(1));if(i>=0&&i!==cur)go(i,true)});
 }
